@@ -11,7 +11,7 @@ Start by cloning this repository, installing necessary dependencies, and running
 
 <hr>
 
-Either clone [markwhen](https://github.com/mark-when/markwhen) or go to [markwhen.com](https://markwhen.com) and add your new view:
+Either clone [Ante Meridiem](https://github.com/mark-when/antemeridiem) or go to [markwhen.com](https://markwhen.com) and add your new view:
 
 ![](src/assets/settings.png)
 ![](src/assets/settings2.png)
