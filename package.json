@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@markwhen/parser": "^2.0.0",
-    "@markwhen/view-client": "^1.6.2",
+    "@markwhen/view-client": "^2.0.0",
     "@vueuse/core": "^11.1.0",
     "@vueuse/integrations": "^11.1.0",
     "immer": "^10.1.1",

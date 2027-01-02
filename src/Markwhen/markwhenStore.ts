@@ -1,69 +1,82 @@
 import { defineStore } from "pinia";
-import { ref } from "vue";
-import { produce } from "immer";
+import { computed, ref } from "vue";
 import {
-  type AppState,
+  connectViewClient,
+  equivalentPaths,
+  type ColorMap,
   type DisplayScale,
-  type MarkwhenState,
-  useLpc,
+  type DocumentState,
+  type EventPath,
+  type InteractionState,
+  type ViewThemePayload,
 } from "@markwhen/view-client";
 import type {
   DateFormat,
   DateRangeIso,
   DateTimeGranularity,
 } from "@markwhen/parser";
-import {
-  type EventPath,
-  equivalentPaths,
-} from "@markwhen/view-client/dist/paths";
 
 export const useMarkwhenStore = defineStore("markwhen", () => {
-  const app = ref<AppState>();
-  const markwhen = ref<MarkwhenState>();
+  const theme = ref<ViewThemePayload>();
+  const documentState = ref<DocumentState>();
+  const interaction = ref<InteractionState>({});
+
+  const isDark = computed(() => Boolean(theme.value?.isDark));
+  const colorMap = computed<ColorMap>(
+    () => documentState.value?.colorMap ?? { default: {} }
+  );
 
   const onJumpToPath = ref((path: EventPath) => {});
   const onJumpToRange = ref((range: DateRangeIso) => {});
 
-  const { postRequest } = useLpc({
-    appState: (s) => {
-      app.value = produce(app.value, () => s);
+  const client = connectViewClient(
+    {
+      theme(t) {
+        theme.value = t;
+      },
+      document(doc) {
+        documentState.value = doc;
+      },
+      interaction(next) {
+        interaction.value = next;
+      },
+      jumpToPath: ({ path }) => {
+        onJumpToPath.value?.(path);
+      },
+      jumpToRange: ({ dateRangeIso }) => {
+        onJumpToRange.value?.(dateRangeIso);
+      },
     },
-    markwhenState: (s) => {
-      markwhen.value = produce(markwhen.value, () => s);
-    },
-    jumpToPath: ({ path }) => {
-      onJumpToPath.value?.(path);
-    },
-    jumpToRange: ({ dateRangeIso }) => {
-      onJumpToRange.value?.(dateRangeIso);
-    },
-  });
+    { autoApplyTheme: true }
+  );
 
   const setHoveringPath = (path?: EventPath) => {
-    postRequest("setHoveringPath", path);
+    client.sendEvent("setHoveringPath", path);
   };
 
   const setDetailEventPath = (path?: EventPath) => {
-    postRequest("setDetailPath", path);
+    client.sendEvent("setDetailPath", path);
   };
 
   const setText = (text: string, at?: { from: number; to: number }) => {
-    postRequest("setText", { text, at });
+    void client.request("setText", { text, at }).catch(() => {});
   };
 
   const showInEditor = (path: EventPath) => {
-    postRequest("showInEditor", path);
+    void client.request("showInEditor", path).catch(() => {});
   };
 
   const isDetailEventPath = (path: EventPath | undefined) =>
-    !!path && equivalentPaths(path, app.value?.detailPath);
+    !!path && equivalentPaths(path, interaction.value?.detailPath);
 
   const createEventFromRange = (
     dateRangeIso: DateRangeIso,
     granularity: DateTimeGranularity,
     immediate: boolean = true
   ) => {
-    postRequest("newEvent", { dateRangeIso, granularity, immediate });
+    void client
+      .request("newEvent", { dateRangeIso, granularity, immediate })
+      .catch(() => {});
   };
 
   const editEventDateRange = (
@@ -78,16 +91,37 @@ export const useMarkwhenStore = defineStore("markwhen", () => {
       scale,
       preferredInterpolationFormat,
     };
-    postRequest("editEventDateRange", params);
+    void client.request("editEventDateRange", params).catch(() => {});
   };
 
-  const requestStateUpdate = () =>
-    postRequest("markwhenState") || postRequest("appState");
-  requestStateUpdate();
+  const requestStateUpdate = () => {
+    void client
+      .request("getTheme")
+      .then((t) => {
+        if (t) theme.value = t as ViewThemePayload;
+      })
+      .catch(() => {});
+    void client
+      .request("getDocument")
+      .then((d) => {
+        if (d) documentState.value = d as DocumentState;
+      })
+      .catch(() => {});
+    void client
+      .request("getInteraction")
+      .then((i) => {
+        if (i) interaction.value = i as InteractionState;
+      })
+      .catch(() => {});
+  };
 
   return {
-    app,
-    markwhen,
+    theme,
+    isDark,
+    colorMap,
+    document: documentState,
+    markwhen: documentState,
+    interaction,
 
     onJumpToPath,
     onJumpToRange,
